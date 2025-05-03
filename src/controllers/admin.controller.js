@@ -445,7 +445,7 @@ async function buyStocks(req, res) {
     });
 
     const savedStock = await soldStock.save();
-    console.log("savedStock", savedStock);
+    
 
     // respond
     res.status(200).json({
