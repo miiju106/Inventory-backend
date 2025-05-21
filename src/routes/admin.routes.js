@@ -1,5 +1,5 @@
 const express = require("express")
-const {addStock, updateStock, deleteStock, addCategory, deleteCategory, getCategory, addSupplier, deleteSupplier, getSupplier, buyStocks, soldStocks} = require("../controllers/admin.controller")
+const {addStock, updateStock, deleteStock, addCategory, deleteCategory, getCategory, addSupplier, deleteSupplier, getSupplier, buyStocks, soldStocks, getNotifications, readNotifications, getSingleNotification} = require("../controllers/admin.controller")
 const verifyJWT = require("../middlewares/verifyJWT")
 const adminRouter = express.Router()
 
@@ -14,6 +14,9 @@ adminRouter.delete("/delete-supplier/:id", verifyJWT, deleteSupplier)
 adminRouter.get("/get-supplier", verifyJWT, getSupplier)
 adminRouter.post("/buy-stock/:id", verifyJWT, buyStocks)
 adminRouter.get("/get-sold-stock", verifyJWT, soldStocks)
+adminRouter.get("/get-notifications", verifyJWT, getNotifications)
+adminRouter.put("/notifications/:id/read", verifyJWT, readNotifications)
+adminRouter.get("/get-notifications/:id", verifyJWT, getSingleNotification)
 
 
 module.exports = adminRouter

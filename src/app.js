@@ -10,9 +10,8 @@ app.use(express.json())
 
 //Allow CORS for all origins and methods
 app.use(
-    cors({
-      origin: "https://inventory-frontend-delta-ten.vercel.app",
-      // origin: "http://localhost:3000",
+    cors({      
+      origin: process.env.FRONTEND_PORT,
       methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
       allowedHeaders: ["Content-Type", "Authorization"],
       credentials: true,

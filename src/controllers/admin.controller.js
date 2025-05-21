@@ -3,6 +3,9 @@ const User = require("../models/user.model");
 const Sales = require("../models/sales.model");
 const Category = require("../models/category.model");
 const Supplier = require("../models/supplier.model");
+const Notifications = require("../models/notifications.model");
+// const {io} = require("../server")
+const { getIO } = require("../../socket");
 
 async function addStock(req, res) {
   try {
@@ -445,7 +448,23 @@ async function buyStocks(req, res) {
     });
 
     const savedStock = await soldStock.save();
-    
+
+   
+
+    // create new Notification
+    const newNotification = new Notifications({
+      message: `${qty} item(s) of ${selectedUser.itemName} ${
+        qty > 1 ? "were" : "was"
+      } sold`,
+      type: "sale",
+      data: savedStock,
+      read:false,
+    });
+
+    await newNotification.save();
+
+     // a real time notification when a savedStock is in the database
+    getIO().emit("new-sales", newNotification);
 
     // respond
     res.status(200).json({
@@ -485,6 +504,90 @@ async function soldStocks(req, res) {
   }
 }
 
+async function getNotifications(req, res) {
+  try {
+    const savedUser = await User.findById(req.user.userId);
+
+    if (!savedUser) {
+      return res.status(400).json({
+        message: "User not found",
+      });
+    }
+
+    if (savedUser.role != "admin") {
+      return res.status(400).json({
+        message: "Admin is only given the access to get sold stocks",
+      });
+    }
+
+    //get all notifications
+    const allNotifications = await Notifications.find();
+
+    res.status(200).json({
+      message: "Access GRanted",
+      data: allNotifications,
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Server Error" }, error);
+  }
+}
+
+async function readNotifications(req, res) {
+  try {
+    const { id } = req.params;
+
+    const savedUser = await User.findById(req.user.userId);
+
+    if (!savedUser) {
+      return res.status(400).json({
+        message: "User not found",
+      });
+    }
+
+    const readNotify = await Notifications.findByIdAndUpdate(
+      id,
+      { read: true },
+      { new: true }
+    );
+
+    if (!readNotify) {
+      return res.status(400).json({ message: "Notification not found" });
+    }
+
+    // respond
+    res.status(200).json({
+      message: "Notification read successfully",
+      readItem: readNotify,
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Server Error" }, error);
+  }
+}
+
+async function getSingleNotification(req, res) {
+  try {
+    const { id } = req.params;
+
+    const savedUser = await User.findById(req.user.userId); // userId is from the JWT payload
+
+    if (!savedUser) {
+      return res.status(400).json({
+        message: "User not found",
+      });
+    }
+
+    // get single notification by id
+    const singleNotification = await Notifications.findById(id);
+
+    res.status(200).json({
+      message: "Access Granted",
+      notification: singleNotification,
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Server Error" }, error);
+  }
+}
+
 module.exports = {
   addStock,
   updateStock,
@@ -497,4 +600,7 @@ module.exports = {
   getSupplier,
   buyStocks,
   soldStocks,
+  getNotifications,
+  readNotifications,
+  getSingleNotification,
 };
