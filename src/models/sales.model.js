@@ -9,6 +9,7 @@ const salesSchema = new mongoose.Schema(
     supplier: { type: String, required: true },
     stockId: { type: String, required: true },
     sold: { type: Boolean, default: false },
+    images:[{type:String}],
   },
   { timestamps: true }
 );

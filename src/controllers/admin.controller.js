@@ -6,6 +6,9 @@ const Supplier = require("../models/supplier.model");
 const Notifications = require("../models/notifications.model");
 // const {io} = require("../server")
 const { getIO } = require("../../socket");
+const uploadBuffer = require("../utils/uploadBuffer");
+const cloudinary = require("../config/cloudinary");
+const extractPublicId = require("../config/extractPublicId");
 
 async function addStock(req, res) {
   try {
@@ -60,6 +63,12 @@ async function addStock(req, res) {
       });
     }
 
+    const imageUrls = await Promise.all(
+      req.files.map((file, index) =>
+        uploadBuffer(file.buffer, "inventory-app", `${Date.now()}-${index}`)
+      )
+    );
+
     //create new Stock
     const stock = new Stock({
       itemName,
@@ -69,6 +78,7 @@ async function addStock(req, res) {
       supplier,
       available,
       sold,
+      images: imageUrls,
     });
 
     const savedStock = await stock.save();
@@ -84,10 +94,19 @@ async function addStock(req, res) {
         supplier: savedStock.supplier,
         available: savedStock.available,
         sold: savedStock.sold,
+        images: savedStock.images,
       },
     });
   } catch (error) {
     console.error(error);
+    if (error.code === "LIMIT_FILE_SIZE") {
+      return res
+        .status(400)
+        .json({ error: "File too large. Max size is 5MB." });
+    }
+    if (error.code === "LIMIT_UNEXPECTED_FILE") {
+      return res.status(400).json({ error: "Too many files uploaded." });
+    }
     res.status(500).json({ message: "Server Error" }, error);
   }
 }
@@ -98,6 +117,11 @@ async function updateStock(req, res) {
 
     const savedUser = await User.findById(req.user.userId);
 
+    if (!id) {
+      return res.status(400).json({
+        message: "Kindly input the id",
+      });
+    }
     if (!savedUser) {
       return res.status(400).json({
         message: "User not found",
@@ -110,8 +134,49 @@ async function updateStock(req, res) {
       });
     }
 
+    const stock = await Stock.findById(id);
+    if (!stock) {
+      return res.status(400).json({ message: "Stock not found" });
+    }
+
+    let newImageUrls;
+
+    // new images uploaded
+    newImageUrls =
+      req.files && req.files.length > 0
+        ? await Promise.all(
+            req.files.map((file, index) =>
+              uploadBuffer(
+                file.buffer,
+                "inventory-app",
+                `${Date.now()}-${index}`
+              )
+            )
+          )
+        : [];
+
+    // if new images are uploaded it updates but if not it preserve the existing images
+    const updatedImages =
+      newImageUrls.length > 0
+        ? [...stock.images, ...newImageUrls]
+        : stock.images;
+
+    // Delete old images from Cloudinary if replaced
+    // if (newImageUrls.length > 0) {
+    //   for (const imageUrl of stock.images) {
+    //     // Cloudinary needs the public_id, not the URL
+    //     const publicId = extractPublicId(imageUrl);
+    //     if (publicId) {
+    //       await cloudinary.uploader.destroy(publicId);
+    //     }
+    //   }
+    // }
+
+    const { images, ...rest } = req.body;
+    const updateData = { ...rest, images: updatedImages };
+
     // Update the stock directly in the database
-    const updatedStock = await Stock.findByIdAndUpdate(id, req.body, {
+    const updatedStock = await Stock.findByIdAndUpdate(id, updateData, {
       new: true, // Returns the updated document
       runValidators: true, // Ensures the update follows schema validation
     });
@@ -126,6 +191,14 @@ async function updateStock(req, res) {
       updatedStock,
     });
   } catch (error) {
+    if (error.code === "LIMIT_FILE_SIZE") {
+      return res
+        .status(400)
+        .json({ error: "File too large. Max size is 5MB." });
+    }
+    if (error.code === "LIMIT_UNEXPECTED_FILE") {
+      return res.status(400).json({ error: "Too many files uploaded." });
+    }
     res.status(500).json({ message: "Server error", error });
   }
 }
@@ -445,11 +518,12 @@ async function buyStocks(req, res) {
       price: qty * selectedUser.price,
       supplier: selectedUser.supplier,
       sold: true,
+      images: Array.isArray(selectedUser.images)
+        ? [...selectedUser.images]
+        : [],
     });
 
     const savedStock = await soldStock.save();
-
-   
 
     // create new Notification
     const newNotification = new Notifications({
@@ -458,12 +532,12 @@ async function buyStocks(req, res) {
       } sold`,
       type: "sale",
       data: savedStock,
-      read:false,
+      read: false,
     });
 
     await newNotification.save();
 
-     // a real time notification when a savedStock is in the database
+    // a real time notification when a savedStock is in the database
     getIO().emit("new-sales", newNotification);
 
     // respond
@@ -588,6 +662,80 @@ async function getSingleNotification(req, res) {
   }
 }
 
+async function deleteSales(req, res) {
+  try {
+    const { id } = req.params;
+    const savedUser = await User.findById(req.user.userId);
+
+    if (!savedUser) {
+      return res.status(400).json({
+        message: "User not found",
+      });
+    }
+
+    if (savedUser.role !== "admin") {
+      return res.status(400).json({
+        message: "Admin is only given the access to delete a stock",
+      });
+    }
+
+    const deletedSales = await Sales.findByIdAndDelete(id);
+
+    if (!deletedSales) {
+      return res.status(400).json({ message: "Stock not found" });
+    }
+
+    //respond
+    res
+      .status(200)
+      .json({ message: "Sales deleted successfully", deletedSales });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error });
+  }
+}
+
+async function deleteAlreadyUploadedImg(req, res) {
+  try {
+    const { id } = req.params;
+    const { imageUrl } = req.body;
+    const savedUser = await User.findById(req.user.userId); // userId is from JWT payload
+
+    if (!savedUser) {
+      return res.status(400).json({
+        message: "User not found",
+      });
+    }
+
+    if (savedUser.role != "admin") {
+      return res.status(400).json({
+        message: "Admin is only given the access to delete Supplier",
+      });
+    }
+
+    if (!imageUrl) {
+      return res.status(400).json({ message: "Image URL is required" });
+    }
+
+    const updatedSale = await Stock.findByIdAndUpdate(
+      id,
+      { $pull: { images: imageUrl } }, // removes exact match
+      { new: true }
+    );
+
+    if (!updatedSale) {
+      return res.status(404).json({ message: "Sale not found" });
+    }
+
+    // respond
+    res.status(200).json({
+      message: "Image removed successfully",
+      updatedSale,
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error });
+  }
+}
+
 module.exports = {
   addStock,
   updateStock,
@@ -603,4 +751,6 @@ module.exports = {
   getNotifications,
   readNotifications,
   getSingleNotification,
+  deleteSales,
+  deleteAlreadyUploadedImg,
 };
