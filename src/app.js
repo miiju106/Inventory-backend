@@ -8,6 +8,7 @@ const app = express()
 
 app.use(express.json())
 
+
 //Allow CORS for all origins and methods
 app.use(
     cors({      

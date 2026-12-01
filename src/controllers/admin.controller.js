@@ -65,8 +65,8 @@ async function addStock(req, res) {
 
     const imageUrls = await Promise.all(
       req.files.map((file, index) =>
-        uploadBuffer(file.buffer, "inventory-app", `${Date.now()}-${index}`)
-      )
+        uploadBuffer(file.buffer, "inventory-app", `${Date.now()}-${index}`),
+      ),
     );
 
     //create new Stock
@@ -149,9 +149,9 @@ async function updateStock(req, res) {
               uploadBuffer(
                 file.buffer,
                 "inventory-app",
-                `${Date.now()}-${index}`
-              )
-            )
+                `${Date.now()}-${index}`,
+              ),
+            ),
           )
         : [];
 
@@ -262,7 +262,7 @@ async function addCategory(req, res) {
       // Check if the category already exists before pushing
       if (
         categoryDoc.categoryArray.some(
-          (list) => list.category.toLowerCase() === category.toLowerCase()
+          (list) => list.category.toLowerCase() === category.toLowerCase(),
         )
       ) {
         return res.status(400).json({ message: "Category already exists" });
@@ -305,7 +305,7 @@ async function deleteCategory(req, res) {
     // Find the first category document (assuming you have one main document for all categories)
     const categoryDoc = await Category.findOne();
     const matchIndex = categoryDoc.categoryArray.findIndex(
-      (list) => list._id == id
+      (list) => list._id == id,
     );
 
     if (matchIndex === -1) {
@@ -385,7 +385,7 @@ async function addSupplier(req, res) {
       // Check if the supplier already exists before pushing
       if (
         SupplierDoc.supplierArray.some(
-          (list) => list.supplier.toLowerCase() === supplier.toLowerCase()
+          (list) => list.supplier.toLowerCase() === supplier.toLowerCase(),
         )
       ) {
         return res.status(400).json({ message: "Category already exists" });
@@ -428,7 +428,7 @@ async function deleteSupplier(req, res) {
     const supplierDoc = await Supplier.findOne();
 
     const matchIndex = supplierDoc.supplierArray.findIndex(
-      (list) => list._id == id
+      (list) => list._id == id,
     );
 
     if (matchIndex === -1) {
@@ -507,6 +507,11 @@ async function buyStocks(req, res) {
         } ${selectedUser.qty > 1 ? "are" : "is"} available`,
       });
     }
+
+    // update the stock quantity after a successful sale
+    selectedUser.qty -= qty;
+    await selectedUser.save();
+
     // console.log("selectedUser", selectedUser)
 
     //create new Sales
@@ -514,7 +519,7 @@ async function buyStocks(req, res) {
       itemName: selectedUser.itemName,
       stockId: id,
       category: selectedUser.category,
-      qty: qty > selectedUser.qty ? 0 : qty,
+      qty: qty,
       price: qty * selectedUser.price,
       supplier: selectedUser.supplier,
       sold: true,
@@ -621,7 +626,7 @@ async function readNotifications(req, res) {
     const readNotify = await Notifications.findByIdAndUpdate(
       id,
       { read: true },
-      { new: true }
+      { new: true },
     );
 
     if (!readNotify) {
@@ -719,7 +724,7 @@ async function deleteAlreadyUploadedImg(req, res) {
     const updatedSale = await Stock.findByIdAndUpdate(
       id,
       { $pull: { images: imageUrl } }, // removes exact match
-      { new: true }
+      { new: true },
     );
 
     if (!updatedSale) {
