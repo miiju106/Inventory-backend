@@ -1,0 +1,148 @@
+{
+  "verifiedAt": "2026-12-25T18:46:06.009Z",
+  "summary": {
+    "totalRequests": 10,
+    "succeeded200": 1,
+    "rejected409": 0
+  },
+  "burstResults": [
+    {
+      "requestIndex": 1,
+      "status": 500,
+      "body": {
+        "message": "Server error",
+        "error": "Caused by :: Write conflict during plan execution and yielding is disabled. :: Please retry your operation or multi-document transaction."
+      }
+    },
+    {
+      "requestIndex": 2,
+      "status": 200,
+      "body": {
+        "message": "Stock Sold Successfully",
+        "stock": {
+          "itemName": "Samba",
+          "category": "sneakers",
+          "qty": 1,
+          "price": 70,
+          "supplier": "addidas",
+          "stockId": "6b2e36057c6eead2c9c44a07",
+          "sold": true,
+          "images": [
+            "https://res.cloudinary.com/dc7bbj1v0/image/upload/v1798190599/inventory-app/1798190596464-0.png"
+          ],
+          "_id": "6b2eb9ec0b349ebcc9d2e6a2",
+          "createdAt": "2026-12-25T18:46:04.108Z",
+          "updatedAt": "2026-12-25T18:46:04.108Z",
+          "__v": 0
+        },
+        "remainingQty": 0,
+        "ledgerEntry": {
+          "itemId": "6b2e36057c6eead2c9c44a07",
+          "type": "SALE",
+          "delta": -1,
+          "previousStock": 1,
+          "newStock": 0,
+          "referenceNote": "Sale ID: 6b2eb9ec0b349ebcc9d2e6a2 by User: 6b2e2ff542036a2ee68aa553",
+          "_id": "6b2eb9ec0b349ebcc9d2e6a4",
+          "createdAt": "2026-12-25T18:46:04.404Z",
+          "updatedAt": "2026-12-25T18:46:04.404Z",
+          "__v": 0
+        }
+      }
+    },
+    {
+      "requestIndex": 3,
+      "status": 500,
+      "body": {
+        "message": "Server error",
+        "error": "Caused by :: Write conflict during plan execution and yielding is disabled. :: Please retry your operation or multi-document transaction."
+      }
+    },
+    {
+      "requestIndex": 4,
+      "status": 500,
+      "body": {
+        "message": "Server error",
+        "error": "Caused by :: Write conflict during plan execution and yielding is disabled. :: Please retry your operation or multi-document transaction."
+      }
+    },
+    {
+      "requestIndex": 5,
+      "status": 500,
+      "body": {
+        "message": "Server error",
+        "error": "Caused by :: Write conflict during plan execution and yielding is disabled. :: Please retry your operation or multi-document transaction."
+      }
+    },
+    {
+      "requestIndex": 6,
+      "status": 500,
+      "body": {
+        "message": "Server error",
+        "error": "Caused by :: Write conflict during plan execution and yielding is disabled. :: Please retry your operation or multi-document transaction."
+      }
+    },
+    {
+      "requestIndex": 7,
+      "status": 500,
+      "body": {
+        "message": "Server error",
+        "error": "Caused by :: Write conflict during plan execution and yielding is disabled. :: Please retry your operation or multi-document transaction."
+      }
+    },
+    {
+      "requestIndex": 8,
+      "status": 500,
+      "body": {
+        "message": "Server error",
+        "error": "Caused by :: Write conflict during plan execution and yielding is disabled. :: Please retry your operation or multi-document transaction."
+      }
+    },
+    {
+      "requestIndex": 9,
+      "status": 500,
+      "body": {
+        "message": "Server error",
+        "error": "Caused by :: Write conflict during plan execution and yielding is disabled. :: Please retry your operation or multi-document transaction."
+      }
+    },
+    {
+      "requestIndex": 10,
+      "status": 500,
+      "body": {
+        "message": "Server error",
+        "error": "Caused by :: Write conflict during plan execution and yielding is disabled. :: Please retry your operation or multi-document transaction."
+      }
+    }
+  ],
+  "auditLedger": {
+    "itemId": "6b2e36057c6eead2c9c44a07",
+    "count": 2,
+    "movements": [
+      {
+        "_id": "6b2eb9ec0b349ebcc9d2e6a4",
+        "itemId": "6b2e36057c6eead2c9c44a07",
+        "type": "SALE",
+        "delta": -1,
+        "previousStock": 1,
+        "newStock": 0,
+        "referenceNote": "Sale ID: 6b2eb9ec0b349ebcc9d2e6a2 by User: 6b2e2ff542036a2ee68aa553",
+        "createdAt": "2026-12-25T18:46:04.404Z",
+        "updatedAt": "2026-12-25T18:46:04.404Z",
+        "__v": 0
+      },
+      {
+        "_id": "6b2ea6786d2703c4caafefdd",
+        "itemId": "6b2e36057c6eead2c9c44a07",
+        "type": "SALE",
+        "delta": -1,
+        "previousStock": 1,
+        "newStock": 0,
+        "referenceNote": "Sale ID: 6b2ea6776d2703c4caafefdb by User: 6b2e2ff542036a2ee68aa553",
+        "createdAt": "2026-12-25T17:23:04.171Z",
+        "updatedAt": "2026-12-25T17:23:04.171Z",
+        "__v": 0
+      }
+    ]
+  }
+}

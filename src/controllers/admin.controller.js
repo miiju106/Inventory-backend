@@ -9,6 +9,9 @@ const { getIO } = require("../../socket");
 const uploadBuffer = require("../utils/uploadBuffer");
 const cloudinary = require("../config/cloudinary");
 const extractPublicId = require("../config/extractPublicId");
+const StockMovement = require('../models/StockMovement.model');
+const { InsufficientStockError } = require('../utils/errors');
+const mongoose = require('mongoose');
 
 async function addStock(req, res) {
   try {
@@ -480,78 +483,178 @@ async function getSupplier(req, res) {
   }
 }
 
+// async function buyStocks(req, res) {
+//   try {
+//     const { id } = req.params;
+//     const { qty } = req.body;
+//
+//     const savedUser = await User.findById(req.user.userId);
+//     if (!savedUser) {
+//       return res.status(400).json({
+//         message: "User not found",
+//       });
+//     }
+//
+//     if (!qty) {
+//       return res.status(400).json({
+//         message: "number of quantity is required",
+//       });
+//     }
+//
+//     const selectedUser = await Stock.findById(id);
+//
+//     if (qty > selectedUser.qty) {
+//       return res.status(400).json({
+//         message: `Quantity is not available, Only ${selectedUser.qty} stock${
+//           selectedUser.qty > 1 ? "s" : ""
+//         } ${selectedUser.qty > 1 ? "are" : "is"} available`,
+//       });
+//     }
+//
+//     // update the stock quantity after a successful sale
+//     selectedUser.qty -= qty;
+//     await selectedUser.save();
+//
+//     // console.log("selectedUser", selectedUser)
+//
+//     //create new Sales
+//     const soldStock = new Sales({
+//       itemName: selectedUser.itemName,
+//       stockId: id,
+//       category: selectedUser.category,
+//       qty: qty,
+//       price: qty * selectedUser.price,
+//       supplier: selectedUser.supplier,
+//       sold: true,
+//       images: Array.isArray(selectedUser.images)
+//         ? [...selectedUser.images]
+//         : [],
+//     });
+//
+//     const savedStock = await soldStock.save();
+//
+//     // create new Notification
+//     const newNotification = new Notifications({
+//       message: `${qty} item(s) of ${selectedUser.itemName} ${
+//         qty > 1 ? "were" : "was"
+//       } sold`,
+//       type: "sale",
+//       data: savedStock,
+//       read: false,
+//     });
+//
+//     await newNotification.save();
+//
+//     // a real time notification when a savedStock is in the database
+//     getIO().emit("new-sales", newNotification);
+//
+//     // respond
+//     res.status(200).json({
+//       message: "Stock Sold Successfully",
+//       stock: savedStock,
+//     });
+//   } catch (error) {
+//     res.status(500).json({ message: "Server error", error });
+//   }
+// }
+
+
+// new code
 async function buyStocks(req, res) {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
   try {
     const { id } = req.params;
     const { qty } = req.body;
 
-    const savedUser = await User.findById(req.user.userId);
-    if (!savedUser) {
-      return res.status(400).json({
-        message: "User not found",
-      });
-    }
-
-    if (!qty) {
+    if (!qty || qty <= 0) {
+      await session.abortTransaction();
       return res.status(400).json({
         message: "number of quantity is required",
       });
     }
 
-    const selectedUser = await Stock.findById(id);
+    const savedUser = await User.findById(req.user.userId).session(session);
+    if (!savedUser) {
+      await session.abortTransaction();
+      return res.status(404).json({ message: "User not found" });
+    }
 
-    if (qty > selectedUser.qty) {
-      return res.status(400).json({
-        message: `Quantity is not available, Only ${selectedUser.qty} stock${
-          selectedUser.qty > 1 ? "s" : ""
-        } ${selectedUser.qty > 1 ? "are" : "is"} available`,
+    // 1. Atomic check-and-decrement guarded by MongoDB document write lock
+    const updatedStock = await Stock.findOneAndUpdate(
+        { _id: id, qty: { $gte: qty } },
+        { $inc: { qty: -qty } },
+        { new: true, session }
+    );
+
+    if (!updatedStock) {
+      const exists = await Stock.exists({ _id: id });
+      if (!exists) {
+        await session.abortTransaction();
+        return res.status(404).json({ message: "Stock item not found" });
+      }
+      throw new InsufficientStockError();
+    }
+
+    const newStock = updatedStock.qty;
+    const previousStock = newStock + qty;
+
+    // 2. Record the Sale
+    const [savedStock] = await Sales.create(
+        [
+          {
+            itemName: updatedStock.itemName,
+            stockId: id,
+            category: updatedStock.category,
+            qty: qty,
+            price: qty * updatedStock.price,
+            supplier: updatedStock.supplier,
+            sold: true,
+            images: Array.isArray(updatedStock.images) ? [...updatedStock.images] : [],
+          },
+        ],
+        { session }
+    );
+
+    // 3. Append immutable audit ledger entry in the exact same transaction
+    const [movement] = await StockMovement.create(
+        [
+          {
+            itemId: updatedStock._id,
+            type: "SALE",
+            delta: -qty,
+            previousStock,
+            newStock,
+            referenceNote: `Sale ID: ${savedStock._id} by User: ${savedUser._id}`,
+          },
+        ],
+        { session }
+    );
+
+    await session.commitTransaction();
+
+    return res.status(200).json({
+      message: "Stock Sold Successfully",
+      stock: savedStock,
+      remainingQty: newStock,
+      ledgerEntry: movement,
+    });
+  } catch (error) {
+    if (session.inTransaction()) {
+      await session.abortTransaction();
+    }
+
+    if (error instanceof InsufficientStockError || error.statusCode === 409) {
+      return res.status(409).json({
+        error: "InsufficientStockError",
+        message: error.message || "Quantity not available",
       });
     }
 
-    // update the stock quantity after a successful sale
-    selectedUser.qty -= qty;
-    await selectedUser.save();
-
-    // console.log("selectedUser", selectedUser)
-
-    //create new Sales
-    const soldStock = new Sales({
-      itemName: selectedUser.itemName,
-      stockId: id,
-      category: selectedUser.category,
-      qty: qty,
-      price: qty * selectedUser.price,
-      supplier: selectedUser.supplier,
-      sold: true,
-      images: Array.isArray(selectedUser.images)
-        ? [...selectedUser.images]
-        : [],
-    });
-
-    const savedStock = await soldStock.save();
-
-    // create new Notification
-    const newNotification = new Notifications({
-      message: `${qty} item(s) of ${selectedUser.itemName} ${
-        qty > 1 ? "were" : "was"
-      } sold`,
-      type: "sale",
-      data: savedStock,
-      read: false,
-    });
-
-    await newNotification.save();
-
-    // a real time notification when a savedStock is in the database
-    getIO().emit("new-sales", newNotification);
-
-    // respond
-    res.status(200).json({
-      message: "Stock Sold Successfully",
-      stock: savedStock,
-    });
-  } catch (error) {
-    res.status(500).json({ message: "Server error", error });
+    return res.status(500).json({ message: "Server error", error: error.message });
+  } finally {
+    await session.endSession();
   }
 }
 
@@ -741,6 +844,24 @@ async function deleteAlreadyUploadedImg(req, res) {
   }
 }
 
+async function getItemLedger(req, res) {
+  try {
+    const { id } = req.params;
+    const movements = await StockMovement.find({ itemId: id })
+        .sort({ createdAt: -1 })
+        .limit(50);
+
+    return res.status(200).json({
+      itemId: id,
+      count: movements.length,
+      movements,
+    });
+  } catch (error) {
+    return res.status(500).json({ message: 'Failed to retrieve audit ledger' });
+  }
+}
+
+
 module.exports = {
   addStock,
   updateStock,
@@ -758,4 +879,5 @@ module.exports = {
   getSingleNotification,
   deleteSales,
   deleteAlreadyUploadedImg,
+  getItemLedger,
 };

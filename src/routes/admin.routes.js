@@ -1,5 +1,5 @@
 const express = require("express")
-const {addStock, updateStock, deleteStock, addCategory, deleteCategory, getCategory, addSupplier, deleteSupplier, getSupplier, buyStocks, soldStocks, getNotifications, readNotifications, getSingleNotification, deleteSales, deleteAlreadyUploadedImg} = require("../controllers/admin.controller")
+const {addStock, updateStock, deleteStock, addCategory, deleteCategory, getCategory, addSupplier, deleteSupplier, getSupplier, buyStocks, soldStocks, getNotifications, readNotifications, getSingleNotification, deleteSales, deleteAlreadyUploadedImg, getItemLedger} = require("../controllers/admin.controller")
 const verifyJWT = require("../middlewares/verifyJWT")
 const upload = require("../config/multer")
 const adminRouter = express.Router()
@@ -20,6 +20,6 @@ adminRouter.put("/notifications/:id/read", verifyJWT, readNotifications)
 adminRouter.get("/get-notifications/:id", verifyJWT, getSingleNotification)
 adminRouter.delete("/delete-sales/:id", verifyJWT, deleteSales)
 adminRouter.delete("/delete-stockImg/:id", verifyJWT, deleteAlreadyUploadedImg)
-
+adminRouter.get("/ledger/:id", verifyJWT, getItemLedger)
 
 module.exports = adminRouter

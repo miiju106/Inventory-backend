@@ -16,6 +16,7 @@ init(server)
 
 async function startServer() {
   await connectDB();
+  
 
   server.listen(PORT, () => {
     console.log(`Server running on Port ${PORT}`);
@@ -23,5 +24,6 @@ async function startServer() {
 }
 
 startServer();
+
 
 
