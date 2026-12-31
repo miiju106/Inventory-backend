@@ -27,6 +27,9 @@
 
 ## Project Structure
 
+## Project Structure
+
+```text
 inventory-backend/
 │
 ├── src/
@@ -68,6 +71,7 @@ inventory-backend/
 ├── server.js
 ├── socket.js
 └── vercel.json
+```
 
 
 
